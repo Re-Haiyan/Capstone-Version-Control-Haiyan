@@ -2,8 +2,10 @@
 
 Initial sentiment comes from the original XLM-RoBERTa model. This stage checks
 whether explicit opinion phrases fit the product, and separately recognizes
-*intended behavior* that is not itself praise or a problem. Context is never
-an authoritative label and NEVER suppresses any independent hazard checker.
+*intended behavior* that is not itself praise or a problem. Since
+category-decision-1, an explicit quoted category opinion phrase decides the
+review's label (see decided_label); the initial XLM-R label is always kept.
+It NEVER feeds or suppresses the independent hazard checker.
 
 Every category has review phrases and expected/ambiguous traits. A few broad
 categories also disambiguate subproducts by title, e.g. heater vs aircon vs fan.
@@ -233,6 +235,36 @@ def _summary(
             "matched_profile_phrase": _normalize(profile["ambiguous_term"]),
         }
     return base
+
+
+DECISION_REVISION = "category-decision-1"
+# Rollback switch: DEFAKETIVE_CATEGORY_DECISION=off restores audit-only behaviour.
+DECISION_OFF = __import__("os").environ.get("DEFAKETIVE_CATEGORY_DECISION", "").strip().casefold() == "off"
+
+
+# A contrast usually joins praise to a complaint the profile may not list
+# ("Strong airflow but the fan keeps shutting off"): such a review is mixed.
+_CONTRAST = re.compile(
+    r"(?<!\w)(?:but|however|although|though|except|pero|peru|kaso|ngunit|subalit|kaya\s+lang|sayang)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def decided_label(result: Mapping[str, Any] | None, review: Any = None) -> str | None:
+    """The category-specific label, or None to keep the initial XLM-R label.
+
+    Only an explicit praise or complaint phrase for this product category,
+    quoted from the review, decides. Expected behaviour, context-dependent
+    traits, mixed, negated, hazard-like, contrasted or unquoted readings abstain.
+    """
+    if DECISION_OFF or not result or result.get("abstained"):
+        return None
+    if result.get("status") not in {"agrees", "differs"}:
+        return None
+    if review is not None and _CONTRAST.search(str(review)):
+        return None
+    signal = result.get("context_signal")
+    return signal if signal in _LABELS else None
 
 
 def check(review: Any, listing: Mapping[str, Any] | None, initial_label: str | None) -> dict[str, Any] | None:

@@ -55,7 +55,8 @@ class Attribution(unittest.TestCase):
   for title,text,flag,present in CASES:
    with self.subTest(text=text):
     a=self.result(title,text);flags=set(a.get('review_tags',[])+a.get('review_extra_tags',[]));self.assertEqual(flag in flags,present,a)
-    self.assertFalse(a['sentiment']['category_context']['sentiment_overridden'])
+    # Contrasted reviews ("X but Y") keep XLM-R's label (category-decision-1 abstains).
+    self.assertFalse(a['sentiment']['category_context']['sentiment_overridden'] and (' but ' in text or ' pero ' in text))
     if present:
      self.assertTrue(a['review_evidence'][flag]['spans'],a)
      for s in a['review_evidence'][flag]['spans']:self.assertEqual(text[s['review_start']:s['review_end']],s['text'])

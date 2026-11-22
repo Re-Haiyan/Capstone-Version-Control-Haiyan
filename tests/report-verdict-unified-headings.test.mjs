@@ -63,9 +63,10 @@ test('explanation modal documents the five-stage panel flow without changing dec
   assert.ok(positions.every((index)=>index>=0),'all five headings are present');
   assert.deepEqual([...positions].sort((a,b)=>a-b),positions,'headings appear in order');
   assert.doesNotMatch(view,/<strong>(?:Product category|Sentiment|Category context|Concern checks|Conclusion):<\/strong>/);
-  assert.match(view,/can indicate praise, complaints, or normal use/);
-  assert.match(view,/The original sentiment stays in place/);
-  assert.match(view,/it never overrides sentiment/);
+  assert.match(view,/can be praise or a complaint depending on the product/);
+  assert.match(view,/That initial label is always kept/);
+  assert.match(view,/decides the label that is counted/);
+  assert.match(view,/never use the sentiment label/);
   assert.match(view,/A positive review can still describe a hazard/);
   assert.match(view,/<p>\{verdict\.detail\}<\/p>/);
   assert.match(view,/This saved report uses an earlier checker version/);

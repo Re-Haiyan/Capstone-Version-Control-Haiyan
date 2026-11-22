@@ -1995,8 +1995,13 @@ class HazardBadgeModel:
         from .safety_context import REVISION as safety_context_revision
         self.model_version += f"+{safety_context_revision}"
         self.model_version += f'+{attribution_revision}'
+        praise_revision = getattr(getattr(self.tagger, "sentiment_label", None), "revision", None)
+        if praise_revision:  # hazard flags no longer depend on XLM-R
+            self.model_version += f"+{praise_revision}"
         self.checker_version = self.model_version
         self.model_version += "+context-evidence-1"
+        if not category_context.DECISION_OFF:  # category step decides the counted label
+            self.model_version += f"+{category_context.DECISION_REVISION}"
         baselines_version = (getattr(self.aggregator, "baselines", None) or {}).get("version")
         if baselines_version:
             self.model_version = f"{self.model_version}+{baselines_version}"
@@ -2024,18 +2029,27 @@ class HazardBadgeModel:
             if shadow["mode"] == "on":
                 sentiment_block["deployed_label"] = label
                 label = sentiment_block["label"] = shadow["calibrated"]["label"]
-        # Panel step 3: apply category meaning to the INITIAL XLM-R reading.
-        # This is an audit-only contextual check, NOT a sentiment correction.
-        # It cannot alter hazard evidence, flags, review counts or the verdict.
-        contextual = category_context.check(review, listing, initial_sentiment_label)
-        if contextual is not None:
-            sentiment_block["category_context"] = contextual
-        # Panel-requested step 3: compare INITIAL sentiment with title-derived
-        # category context. Research metadata only: do not change the label,
-        # hazard gating, aggregate review proportions, or final assessment.
+        # Panel-requested step 3 research shadow: unchanged, still metadata only.
         category_shadow = category_sentiment.suggest(review, listing, label)
         if category_shadow is not None:
             sentiment_block["category_shadow"] = category_shadow
+        # Pipeline step 2 (category-specific interpretation): read the INITIAL
+        # XLM-R label in the light of the product type. Where an explicit,
+        # non-negated, unmixed opinion phrase for this category is quoted from
+        # the review, its polarity becomes the label the conclusion counts.
+        # initial_label always keeps XLM-R's own output. This step never sees or
+        # changes hazard evidence: hazard detection runs independently below.
+        contextual = category_context.check(review, listing, initial_sentiment_label)
+        if contextual is not None:
+            decided = category_context.decided_label(contextual, review)
+            if decided is not None and not sentiment_block.get("deployed_label"):
+                contextual = {**contextual, "used_for_decision": True,
+                              "sentiment_overridden": decided != label,
+                              "decision_revision": category_context.DECISION_REVISION}
+                if decided != label:
+                    sentiment_block["category_adjusted_from"] = label
+                label = sentiment_block["label"] = decided
+            sentiment_block["category_context"] = contextual
         sentences = (
             self.tagger.tag_review(review, rating, listing=listing)
             if listing is not None and getattr(self.tagger, "listing_context", False)

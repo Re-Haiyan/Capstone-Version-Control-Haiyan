@@ -49,7 +49,11 @@ class RealCheckpointMatrix(unittest.TestCase):
                     context = analysis["sentiment"]["category_context"]
                     self.assertEqual(context["product_category"], category)
                     self.assertEqual(context["initial_label"], analysis["sentiment"]["initial_label"])
-                    self.assertFalse(context["sentiment_overridden"])
+                    # category-decision-1: a quoted category opinion decides the counted label;
+                    # XLM-R's initial label is always kept beside it.
+                    decided = category_context.decided_label(context, review)
+                    self.assertEqual(analysis["label"], decided or analysis["sentiment"]["initial_label"])
+                    self.assertEqual(context["sentiment_overridden"], analysis["label"] != analysis["sentiment"]["initial_label"])
                     self.assertIn(analysis["label"], {"positive", "neutral", "negative"})
                     self.assertIn("review_evidence", analysis)
 
@@ -103,7 +107,10 @@ class RealCheckpointMatrix(unittest.TestCase):
                 context = result["sentiment"]["category_context"]
                 self.assertEqual(context["context_signal"], expected)
                 self.assertTrue(context["matched_profile_phrase"])
-                self.assertFalse(context["sentiment_overridden"])
+                # "pero" makes the stand review contrasted, so only the power bank decides.
+                decided = category_context.decided_label(context, text)
+                self.assertEqual(context["used_for_decision"], decided is not None)
+                self.assertEqual(result["label"], decided or result["sentiment"]["initial_label"])
 
     def test_empty_few_missing_and_saved_exports_keep_evidence(self):
         for texts in ([], ["Great charger, but it sparked and burned my hand."]):

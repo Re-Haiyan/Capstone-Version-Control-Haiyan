@@ -215,10 +215,17 @@ class TestHazardIndependence(unittest.TestCase):
                         baseline=model.analyze(review,rating,listing=listing)
                     candidate=model.analyze(review,rating,listing=listing)
                     self.assertIn("category_context",candidate["sentiment"])
-                    self.assertFalse(candidate["sentiment"]["category_context"]["used_for_decision"])
-                    self.assertFalse(candidate["sentiment"]["category_context"]["sentiment_overridden"])
+                    context=candidate["sentiment"]["category_context"]
+                    # category-decision-1: the category step may decide the counted
+                    # label, but hazard detection stays independent of it.
+                    decided=cc.decided_label(context,review)
+                    self.assertEqual(context["used_for_decision"],decided is not None)
+                    self.assertEqual(candidate["label"],decided or baseline["label"])
+                    self.assertEqual(candidate["sentiment"]["initial_label"],baseline["sentiment"]["initial_label"])
                     preserved=copy.deepcopy(candidate)
-                    del preserved["sentiment"]["category_context"]
+                    for key in ("category_context","category_adjusted_from"):
+                        preserved["sentiment"].pop(key,None)
+                    preserved["label"]=preserved["sentiment"]["label"]=baseline["label"]
                     self.assertEqual(preserved,baseline)
 
 

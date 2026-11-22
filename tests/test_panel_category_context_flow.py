@@ -137,15 +137,17 @@ class EndToEndPanelStage(unittest.TestCase):
         text="Sobrang nipis ng tela, see through."
         with mock.patch.dict(os.environ,{"DEFAKETIVE_CATEGORY_SENTIMENT_SHADOW":""}):
             result=hazard.analyze(text,1,listing={"name":"Cotton T-shirt"})
-        # Always on: the stage records category context, but this cannot
-        # modify the authoritative label, warning flags or verdict.
+        # category-decision-1: "nipis ng tela" is a complaint for a shirt, so the
+        # category step decides the counted label; XLM-R's initial label is kept.
         ctx=result["sentiment"]["category_context"]
-        self.assertEqual(result["label"],"neutral")
+        self.assertEqual(result["label"],"negative")
+        self.assertEqual(result["sentiment"]["initial_label"],"neutral")
+        self.assertEqual(result["sentiment"]["category_adjusted_from"],"neutral")
         self.assertEqual(ctx["initial_label"],"neutral")
         self.assertEqual(ctx["context_signal"],"negative")
         self.assertEqual(ctx["status"],"differs")
-        self.assertFalse(ctx["sentiment_overridden"])
-        self.assertFalse(ctx["used_for_decision"])
+        self.assertTrue(ctx["sentiment_overridden"])
+        self.assertTrue(ctx["used_for_decision"])
         self.assertNotIn("category_shadow",result["sentiment"])
         with mock.patch.dict(os.environ,{"DEFAKETIVE_CATEGORY_SENTIMENT_SHADOW":"shadow"}):
             audit=hazard.analyze(text,1,listing={"name":"Cotton T-shirt"})

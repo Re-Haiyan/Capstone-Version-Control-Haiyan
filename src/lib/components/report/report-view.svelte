@@ -542,9 +542,9 @@
 				{/if}
 				<ol class="list-decimal space-y-1.5 pl-5" aria-label="Five stages of the product review analysis">
 					<li><strong>Product and reviews:</strong> The product category is estimated from the listing title, so it may be imperfect. The reviews analyzed are a sample of public reviews for this product.</li>
-					<li><strong>Review sentiment:</strong> XLM-RoBERTa classifies each analyzed review as positive, neutral, or negative. The original sentiment stays in place.</li>
-					<li><strong>What the wording means for this product:</strong> Category phrases such as “hot,” “thin,” or “loud” can indicate praise, complaints, or normal use, depending on the product. This step only adds notes for reading the wording; it never overrides sentiment.</li>
-					<li><strong>Independent concern checks:</strong> The five issue categories are checked independently of sentiment. A positive review can still describe a hazard.</li>
+					<li><strong>Review sentiment:</strong> One XLM-RoBERTa model gives each analyzed review an initial positive, neutral, or negative label. That initial label is always kept.</li>
+					<li><strong>What the wording means for this product:</strong> Category phrases such as “thin,” “loud,” or “strong airflow” can be praise or a complaint depending on the product. When a review clearly uses such a phrase, without a “but” or a negation, its meaning for this product decides the label that is counted. Normal product behavior, mixed, and unclear wording keep the initial label.</li>
+					<li><strong>Independent concern checks:</strong> The five issue categories are checked by separate rules and models that never use the sentiment label. A positive review can still describe a hazard.</li>
 					<li><strong>Product conclusion:</strong> The system summarizes reviewed evidence and concerns to offer cautious purchase guidance, not a guarantee.</li>
 				</ol>
 				{#if behindChecker(product)}

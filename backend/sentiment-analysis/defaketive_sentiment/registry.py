@@ -86,6 +86,16 @@ class ModelUnavailableError(RuntimeError):
     """
 
 
+PRAISE_GATE_ENVIRONMENT_VARIABLE = "DEFAKETIVE_HAZARD_PRAISE_GATE"
+RULE_PRAISE_GATE = "rules"
+XLMR_PRAISE_GATE = "xlmr"  # rollback to the pre-diagram gate
+
+
+def praise_gate() -> str:
+    """Which reader tells the hazard detector a sentence is praise."""
+    return (os.environ.get(PRAISE_GATE_ENVIRONMENT_VARIABLE) or RULE_PRAISE_GATE).strip().casefold()
+
+
 def configured_mode() -> str:
     return (os.environ.get(ENVIRONMENT_VARIABLE) or DEFAULT_MODE).strip().casefold()
 
@@ -136,15 +146,26 @@ def _hazard_tagger(choice: str, sentiment_model: Any) -> Any:
 
     classifier = getattr(sentiment_model, "trained_classifier", None)
     encoder_sha = (getattr(classifier, "manifest", None) or {}).get("files", {}).get("model.onnx")
+    independent = praise_gate() == RULE_PRAISE_GATE
     scorer = LearnedHazardScorer(
         MODELS_ROOT / TEAM_LABELS_HAZARD_DIR if choice == TEAM_LABELS_HAZARD else None,
         embedding_model_sha256=encoder_sha,
-        sentiment_model_sha256=encoder_sha,
+        # The independent gate does not use the XLM-R file, so its hash is not checked.
+        sentiment_model_sha256=None if independent else encoder_sha,
     )
     embedder = getattr(classifier, "embed", None) if scorer.needs_embedding else None
-    # The gated defect model asks how the app's sentiment model reads one
-    # sentence (no star rating), exactly as when its threshold was set.
-    reader = (lambda text: sentiment_model.analyze(text)["label"]) if scorer.needs_sentiment else None
+    reader = None
+    if scorer.needs_sentiment:
+        if independent:
+            # Independent hazard detection: "is this sentence praise?" is answered
+            # by rules (praise_gate.py), so no hazard or concern decision depends
+            # on the XLM-R sentiment model.
+            from .praise_gate import make_reader
+
+            reader = make_reader()
+        else:
+            # Rollback: the original gate asks XLM-R how it reads one sentence.
+            reader = lambda text: sentiment_model.analyze(text)["label"]
     # Each model folder names the keyword rules it was built for. The label
     # rules run after the models, so one set serves every folder.
     return LexiconHazardTagger.for_scorer(
